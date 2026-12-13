@@ -26,7 +26,7 @@ export class FansoneApi {
 
     public async init(relogin: boolean = false) {
         if (!this.cookiesString || relogin) {
-            console.log('请在浏览器窗口中输入用户信息并登录，登录成功后自动关闭浏览器窗口');
+            console.log('Please enter your credentials and log in via the browser window. The browser window will close automatically after logging in.');
             const cookiesString = await this.loginByBrowser();
             this.cookiesString = cookiesString;
             this.parseCookiesUserInfo();
@@ -55,15 +55,17 @@ export class FansoneApi {
 
     private async loginByBrowser() {
         const browser = await createBrowser();
-        const page = await browser.newPage();
-        await page.goto('https://fansone.co/login');
-        await page.waitForURL('https://fansone.co/explore/general', {
-            timeout: 120_000,
-        });
-        const cookies = await page.context().cookies();
-        const cookiesString = cookies.map(cookie => cookie.name + '=' + cookie.value).join('; ');
-        await browser.close();
-        return cookiesString;
+        try {
+            const page = await browser.newPage();
+            await page.goto('https://fansone.co/login');
+            await page.waitForURL(/^https:\/\/fansone\.co(\/[a-zA-Z-]+)?\/explore(\/|$)/, {
+                timeout: 120_000,
+            });
+            const cookies = await page.context().cookies();
+            return cookies.map(cookie => cookie.name + '=' + cookie.value).join('; ');
+        } finally {
+            await browser.close();
+        }
     }
 
     private async withRetry<T>(fn: () => Promise<T>, label: string, maxRetries = 3): Promise<T> {
