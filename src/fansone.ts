@@ -7,13 +7,21 @@ export class FansoneApi {
 
     private axios: AxiosInstance;
     public cookiesString?: string;
+    private onCookiesUpdated?: (cookies: string) => Promise<void> | void;
+    private reloginPromise?: Promise<void>;
     private userInfo: {
         username?: string;
         userId?: string;
         uid?: string;
     } = {};
 
-    constructor(config: Config['fansone'] | undefined) {
+    constructor(
+        config: Config['fansone'] | undefined,
+        options?: {
+            onCookiesUpdated?: (cookies: string) => Promise<void> | void;
+        },
+    ) {
+        this.onCookiesUpdated = options?.onCookiesUpdated;
         this.axios = axios.create({
             baseURL: 'https://fansone.co/api'
         })
@@ -31,7 +39,20 @@ export class FansoneApi {
             this.cookiesString = cookiesString;
             this.parseCookiesUserInfo();
             this.axios.defaults.headers.common['Cookie'] = cookiesString;
+            await this.onCookiesUpdated?.(cookiesString);
         }
+    }
+
+    private async relogin() {
+        if (!this.reloginPromise) {
+            this.reloginPromise = (async () => {
+                console.warn('Cookies expired or invalid (401), opening browser to log in again...');
+                await this.init(true);
+            })().finally(() => {
+                this.reloginPromise = undefined;
+            });
+        }
+        await this.reloginPromise;
     }
 
     public getUserInfo() {
@@ -39,6 +60,10 @@ export class FansoneApi {
     }
 
     private parseCookiesUserInfo() {
+        this.userInfo = {};
+        if (!this.cookiesString) {
+            return;
+        }
         this.cookiesString.split('; ').forEach(cookie => {
             const [name, value] = cookie.split('=');
             if (name === 'uid') {
@@ -69,16 +94,27 @@ export class FansoneApi {
     }
 
     private async withRetry<T>(fn: () => Promise<T>, label: string, maxRetries = 3): Promise<T> {
-        for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
+        let hasReloggedIn = false;
+        let attempt = 1;
+        while (attempt <= maxRetries) {
             try {
                 return await fn();
             } catch (error) {
+                if (axios.isAxiosError(error) && error.response?.status === 401) {
+                    if (hasReloggedIn) {
+                        throw error;
+                    }
+                    hasReloggedIn = true;
+                    await this.relogin();
+                    continue;
+                }
                 if (attempt >= maxRetries) {
                     throw error;
                 }
                 const wait = 500 * (2 ** (attempt - 1));
                 console.warn(`${label} failed, retrying after ${wait}ms (${attempt}/${maxRetries})`);
                 await new Promise(resolve => setTimeout(resolve, wait));
+                attempt += 1;
             }
         }
         throw new Error(`${label} failed`);

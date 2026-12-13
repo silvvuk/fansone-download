@@ -173,15 +173,17 @@ const collectDownloadedPostIds = async (baseDir: string): Promise<Set<number>> =
 export async function runCli(): Promise<void> {
     let config = await readConfig();
 
-    const fansone = new FansoneApi(config?.fansone);
+    const fansone = new FansoneApi(config?.fansone, {
+        onCookiesUpdated: async (cookies) => {
+            await writeConfig({
+                fansone: {
+                    cookies,
+                },
+            });
+        },
+    });
 
     await fansone.init();
-
-    await writeConfig({
-        fansone: {
-            cookies: fansone.cookiesString,
-        },
-    })
 
     const subscriptions = await fansone.getSubscriptions({
         page: 1,
