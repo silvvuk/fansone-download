@@ -5,17 +5,19 @@ got for chunk downloading, and node-av (ffmpeg) for file format detection and me
 
 ## How to use?
 
-First, you need node >= 22, because you need to install the node-av package (it's a node binding for
+First, you need Node.js `^22.22.2`, `^24.15.0` or `>=26`, because you need to install the node-av package (it's a node binding for
 ffmpeg with pre-built binaries).
 
 Then
 
 ```sh
 // admin
+npm install -g corepack
 corepack enable pnpm
 
 // normal
 pnpm i
+pnpm exec playwright install chromium # needed again after Playwright upgrades
 pnpm start
 ```
 
@@ -29,6 +31,11 @@ Downloaded files are placed in the `downloads` directory, organized as
 `userDisplayName(@username)` + `videos`/`photos` + `title-date(YYYYMMDD_HHmmss)-#FDpostId(-index).ext`.
 
 ## Q&A
+
+- `Cannot create download directory`?
+
+> Check `download.location` in `config.yaml`. The drive or network share must exist and be connected
+(mapped drives are not visible to terminals run as administrator by default).
 
 1. Crashing because of node-av?
 
